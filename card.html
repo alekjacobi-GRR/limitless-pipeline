@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alex Jacobi</title>
+<meta name="theme-color" content="#0e1420">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:linear-gradient(160deg,#0e1420 0%,#101a2e 60%,#0d1526 100%);min-height:100vh;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#eef2f8;
+  display:flex;align-items:center;justify-content:center;padding:24px 18px}
+.card{width:100%;max-width:400px;text-align:center}
+.hero{width:100%;max-width:400px;border-radius:22px;overflow:hidden;margin:0 auto 16px;position:relative;
+  box-shadow:0 14px 40px rgba(0,0,0,.45);border:1px solid #26334a}
+.hero img{display:block;width:100%;height:auto}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,20,32,0) 55%,rgba(14,20,32,.85) 100%)}
+.hero .cap{position:absolute;left:0;right:0;bottom:16px;z-index:1;text-align:center}
+.hero h1{text-shadow:0 2px 12px rgba(0,0,0,.6)}
+h1{font-size:26px;letter-spacing:-.02em}
+.title{color:#8fa0b8;font-size:15px;margin:6px 0 2px;line-height:1.45}
+.event{display:inline-block;margin:14px 0 22px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+  color:#60a5fa;border:1px solid #26334a;border-radius:999px;padding:6px 14px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:none;border-radius:16px;
+  padding:17px;font-size:17px;font-weight:700;cursor:pointer;text-decoration:none;margin-bottom:12px;font-family:inherit}
+.primary{background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;box-shadow:0 6px 24px rgba(59,130,246,.35)}
+.sec{background:#161e2e;border:1px solid #26334a;color:#eef2f8}
+.links{margin-top:10px;display:flex;justify-content:center;gap:18px}
+.links a{color:#8fa0b8;font-size:14px;text-decoration:none}
+.fine{color:#4b5b74;font-size:12px;margin-top:26px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="hero"><img src="photo-portrait.jpg" alt="Alex Jacobi"><div class="cap"><h1 id="name">Alex Jacobi</h1></div></div>
+  <div class="title" id="title"></div>
+  <div class="title" style="font-size:13px;margin-top:8px;color:#6b7c95">With an architectural firm in Toronto · 180+ building projects · large-scale, on budget</div>
+  <div class="event">Limitless Expo · Phoenix 2026</div>
+
+  <a class="btn primary" id="textBtn" href="#">💬 Text me — so we stay connected</a>
+  <a class="btn sec" id="saveBtn" href="#">👤 Save my contact</a>
+  <a class="btn sec" href="book.html">📅 Book a call with me</a>
+  <div class="links" id="links"></div>
+  <div class="fine">Great meeting you. One text now beats a lost badge scan later.</div>
+</div>
+<script>
+/* ====== EDIT THIS BLOCK WITH YOUR DETAILS ====== */
+const ME = {
+  first: "Alex",
+  last: "Jacobi",
+  name: "Alex Jacobi",
+  title: "Multifamily Acquisitions · Texas & the Southeast",
+  company: "",
+  phone: "+14163000311",
+  email: "alekjacobi@gmail.com",
+  linkedin: "",
+  website: ""
+};
+/* =============================================== */
+document.getElementById("name").textContent=ME.name;
+document.getElementById("title").textContent=[ME.title,ME.company].filter(Boolean).join(" · ");
+document.title=ME.name;
+const body=encodeURIComponent("Hey "+ME.first+" — great meeting you at Limitless 👋");
+document.getElementById("textBtn").href = ME.phone ? ("sms:"+ME.phone+"&body="+body) : "#";
+const links=document.getElementById("links");
+if(ME.linkedin) links.innerHTML+=`<a href="${ME.linkedin}">LinkedIn</a>`;
+if(ME.website) links.innerHTML+=`<a href="${ME.website}">Website</a>`;
+document.getElementById("saveBtn").addEventListener("click",e=>{
+  e.preventDefault();
+  const v=["BEGIN:VCARD","VERSION:3.0","N:"+ME.last+";"+ME.first+";;;","FN:"+ME.name,
+    ME.company?"ORG:"+ME.company:"", ME.title?"TITLE:"+ME.title:"",
+    ME.phone?"TEL;TYPE=CELL:"+ME.phone:"", ME.email?"EMAIL:"+ME.email:"",
+    ME.linkedin?"URL:"+ME.linkedin:"", ME.website?"URL:"+ME.website:"",
+    "NOTE:Multifamily acquisitions (TX + Southeast). Met at Limitless Expo 2026, Phoenix.","END:VCARD"].filter(Boolean).join("\r\n");
+  const a=document.createElement("a");
+  a.href="data:text/vcard;charset=utf-8,"+encodeURIComponent(v);
+  a.download=ME.name.replace(/\s+/g,"_")+".vcf"; a.click();
+});
+</script>
+</body>
+</html>
