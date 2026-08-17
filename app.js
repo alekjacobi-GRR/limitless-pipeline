@@ -43,10 +43,10 @@ async function getPhoto(id){ await dbReady; return new Promise(res=>{ if(!db||!i
 async function delPhoto(id){ await dbReady; if(!db||!id)return; db.transaction("photo","readwrite").objectStore("photo").delete(id); }
 const photoURLs={};  // id -> objectURL cache
 async function photoURL(id){ if(!id)return null; if(photoURLs[id])return photoURLs[id]; const b=await getPhoto(id); if(!b)return null; return photoURLs[id]=URL.createObjectURL(b); }
-/* downscale to ~600px so 200 photos stay small */
-function shrinkImage(file){ return new Promise(res=>{ const img=new Image(); img.onload=()=>{ const m=600, s=Math.min(1,m/Math.max(img.width,img.height));
+/* downscale to ~1200px so full-width looks sharp but 200 photos stay small (~150KB each) */
+function shrinkImage(file){ return new Promise(res=>{ const img=new Image(); img.onload=()=>{ const m=1200, s=Math.min(1,m/Math.max(img.width,img.height));
   const c=document.createElement("canvas"); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
-  c.getContext("2d").drawImage(img,0,0,c.width,c.height); c.toBlob(b=>res(b||file),"image/jpeg",0.82); };
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height); c.toBlob(b=>res(b||file),"image/jpeg",0.8); };
   img.onerror=()=>res(file); img.src=URL.createObjectURL(file); }); }
 
 /* ---------- nav ---------- */
@@ -163,10 +163,16 @@ function fillForm(){
     b.onclick=()=>{form.nextStep=k; fillFormNextOnly();}; seg.appendChild(b); });
   renderAudioSlot(); renderPhotoPreview();
 }
-async function renderPhotoPreview(){ const p=$("photoPreview"); const u=form&&form.photoId?await photoURL(form.photoId):null;
-  p.style.backgroundImage=u?`url(${u})`:""; p.textContent=u?"":"📷"; p.classList.toggle("hasphoto",!!u); $("photoRemove").style.display=u?"inline-flex":"none"; }
-function pickPhoto(){ const i=$("photoInput"); i.value=""; i.onchange=async()=>{ const f=i.files[0]; if(!f)return;
-  const blob=await shrinkImage(f); form.photoId=form.photoId||uid(); delete photoURLs[form.photoId]; await putPhoto(form.photoId,blob); renderPhotoPreview(); toast("Photo added ✓"); }; i.click(); }
+async function renderPhotoPreview(){ const box=$("photoBox"); const u=form&&form.photoId?await photoURL(form.photoId):null;
+  box.style.backgroundImage=u?`url(${u})`:""; box.style.borderStyle=u?"solid":"dashed"; $("photoHint").style.display=u?"none":"flex";
+  $("photoRemove").style.display=u?"inline-flex":"none"; }
+async function onPhotoPicked(){ const i=$("photoInput"); const f=i.files&&i.files[0]; if(!f)return;
+  toast("Adding photo…");
+  try{ const blob=await shrinkImage(f); form.photoId=form.photoId||uid(); delete photoURLs[form.photoId]; await putPhoto(form.photoId,blob); await renderPhotoPreview(); toast("Photo added ✓"); }
+  catch(e){ toast("Photo failed: "+e.message,false); }
+  i.value=""; }
+$("photoInput").addEventListener("change",onPhotoPicked);
+function pickPhoto(){ $("photoInput").click(); }
 async function removePhoto(){ if(form.photoId){ await delPhoto(form.photoId); delete photoURLs[form.photoId]; form.photoId=null; renderPhotoPreview(); } }
 function fillFormNextOnly(){ [...$("nextSeg").children].forEach((b,i)=>b.className=form.nextStep===NEXTS[i][0]?"on":""); }
 
@@ -365,7 +371,7 @@ async function openDetail(id){
   const t=temperature(c);
   const my=settings.myName||"me";
   const pu=c.photoId?await photoURL(c.photoId):null;
-  let html=`${pu?`<div style="width:100%;aspect-ratio:1/1;max-height:340px;border-radius:14px;background:url(${pu}) center/cover;margin-bottom:10px;border:1px solid var(--line)"></div>`:""}<div class="card">
+  let html=`${pu?`<img src="${pu}" style="display:block;width:100%;height:auto;max-height:70vh;object-fit:cover;border-radius:14px;margin-bottom:10px;border:1px solid var(--line)">`:""}<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div><b>${esc(c.company||"")}</b> <span class="psub">${esc([c.title,(c.roles||[]).join(", ")].filter(Boolean).join(" · "))}</span>
         ${c.url?`<div class="psub"><a href="${esc(/^https?:/.test(c.url)?c.url:"https://"+c.url)}" target="_blank" style="color:var(--acc2)">${esc(c.url)}</a></div>`:""}
