@@ -52,7 +52,8 @@ label.fl{font-size:12px;color:var(--mut);display:block;margin:6px 2px 4px;text-t
 .chip.ok.on{background:#064e3b;border-color:var(--ok)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px}
 .person{display:flex;align-items:center;gap:12px;cursor:pointer}
-.avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#1e3a8a,#3b82f6);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex-shrink:0}
+.avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#1e3a8a,#3b82f6);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex-shrink:0;background-size:cover;background-position:center;overflow:hidden}
+.avatar.hasphoto{color:transparent}
 .pname{font-weight:600;font-size:16px}
 .psub{color:var(--mut);font-size:13px;margin-top:2px}
 .ptags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
@@ -153,6 +154,14 @@ audio{width:100%;margin-top:8px}
       <button class="btn small sec" onclick="pasteFill()">📋 Paste their text</button>
     </div>
     <input type="file" id="vcfInput" accept=".vcf,text/vcard,text/x-vcard" style="display:none">
+    <input type="file" id="photoInput" accept="image/*" style="display:none">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+      <div id="photoPreview" class="avatar" style="width:64px;height:64px;font-size:22px;background-size:cover;background-position:center;cursor:pointer" onclick="pickPhoto()">📷</div>
+      <div style="flex:1">
+        <button class="btn small sec" onclick="pickPhoto()">📷 Add photo</button>
+        <button class="btn small ghost" id="photoRemove" style="display:none;margin-left:6px" onclick="removePhoto()">Remove</button>
+      </div>
+    </div>
     <input type="text" id="f-name" placeholder="Name" autocomplete="off">
     <div class="row">
       <input type="tel" id="f-phone" placeholder="Phone">
@@ -234,12 +243,14 @@ audio{width:100%;margin-top:8px}
     <h2>Export</h2>
     <div class="row">
       <button class="btn sec" onclick="exportCSV()">⬇︎ CSV</button>
-      <button class="btn sec" onclick="exportJSON()">⬇︎ JSON backup</button>
+      <button class="btn sec" onclick="exportJSON()">⬇︎ Full backup</button>
     </div>
+    <button class="btn ghost" style="margin-top:8px" onclick="importJSON()">⬆︎ Restore from backup</button>
     <p class="note">Export nightly. CSV feeds your post-event nurture (E.A.S.Y. sequence, Million Dollar Meeting bookings).</p>
     <h2>AI (Anthropic API key)</h2>
     <input type="password" id="s-apikey" placeholder="sk-ant-…">
-    <p class="note">Stored only on this phone. Powers "extract details from note" + smarter matching.</p>
+    <button class="btn sec" onclick="testKey()">🔌 Test key</button>
+    <p class="note">Stored only on this phone. Powers "extract details from note". Get a key: console.anthropic.com → API Keys.</p>
     <h2>My info</h2>
     <input type="text" id="s-myname" placeholder="Your name (used in intro drafts)">
     <input type="tel" id="s-myphone" placeholder="Your phone">
