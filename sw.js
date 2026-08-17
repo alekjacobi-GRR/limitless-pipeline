@@ -1,4 +1,4 @@
-const CACHE = "lx-pipeline-v5";
+const CACHE = "lx-pipeline-v8";
 const ASSETS = ["./","./index.html","./app.js","./qrlib.js","./card.html","./book.html","./photo-portrait.jpg","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
