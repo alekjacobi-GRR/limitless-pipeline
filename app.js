@@ -17,7 +17,7 @@ const NEXTS  = [["none","None"],["booked","📅 Booked"],["paused","Paused"],["d
 
 /* ---------- state ---------- */
 let contacts = JSON.parse(localStorage.getItem("lx_contacts")||"[]");
-let settings = JSON.parse(localStorage.getItem("lx_settings")||"{}");
+let settings = Object.assign({myName:"Alex",myPhone:"+14163000311",cardUrl:"https://alekjacobi-grr.github.io/meet-alex/card.html"}, JSON.parse(localStorage.getItem("lx_settings")||"{}"));
 let editing = null;          // contact being edited (object) or null
 let currentId = null;        // detail view id
 let filterTemp = null, filterRole = null;
@@ -31,12 +31,23 @@ function toast(msg, ok=true){ const t=$("toast"); t.textContent=msg; t.style.bac
 
 /* ---------- IndexedDB for audio ---------- */
 let db;
-const dbReady = new Promise(res=>{ const r=indexedDB.open("lx_audio",1);
-  r.onupgradeneeded=e=>e.target.result.createObjectStore("audio");
+const dbReady = new Promise(res=>{ const r=indexedDB.open("lx_audio",2);
+  r.onupgradeneeded=e=>{ const d=e.target.result; if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio"); if(!d.objectStoreNames.contains("photo"))d.createObjectStore("photo"); };
   r.onsuccess=e=>{db=e.target.result;res();}; r.onerror=()=>res(); });
 async function putAudio(id,blob){ await dbReady; if(!db)return; db.transaction("audio","readwrite").objectStore("audio").put(blob,id); }
 async function getAudio(id){ await dbReady; return new Promise(res=>{ if(!db||!id)return res(null);
   const q=db.transaction("audio").objectStore("audio").get(id); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }); }
+async function putPhoto(id,blob){ await dbReady; if(!db)return; db.transaction("photo","readwrite").objectStore("photo").put(blob,id); }
+async function getPhoto(id){ await dbReady; return new Promise(res=>{ if(!db||!id)return res(null);
+  const q=db.transaction("photo").objectStore("photo").get(id); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }); }
+async function delPhoto(id){ await dbReady; if(!db||!id)return; db.transaction("photo","readwrite").objectStore("photo").delete(id); }
+const photoURLs={};  // id -> objectURL cache
+async function photoURL(id){ if(!id)return null; if(photoURLs[id])return photoURLs[id]; const b=await getPhoto(id); if(!b)return null; return photoURLs[id]=URL.createObjectURL(b); }
+/* downscale to ~600px so 200 photos stay small */
+function shrinkImage(file){ return new Promise(res=>{ const img=new Image(); img.onload=()=>{ const m=600, s=Math.min(1,m/Math.max(img.width,img.height));
+  const c=document.createElement("canvas"); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height); c.toBlob(b=>res(b||file),"image/jpeg",0.82); };
+  img.onerror=()=>res(file); img.src=URL.createObjectURL(file); }); }
 
 /* ---------- nav ---------- */
 function show(name){
@@ -101,6 +112,7 @@ function renderPeople(){
       </div><div class="temp">${tempIcon(t)}</div>`;
     el.onclick=()=>openDetail(c.id);
     box.appendChild(el);
+    if(c.photoId){ photoURL(c.photoId).then(u=>{ if(!u)return; const av=el.querySelector(".avatar"); av.style.backgroundImage=`url(${u})`; av.classList.add("hasphoto"); }); }
   });
 }
 $("search").addEventListener("input",renderPeople);
@@ -125,7 +137,7 @@ function chipSet(boxId, items, sel, multi=true, cls=""){
 /* ---------- capture form ---------- */
 let form; // working copy
 function blankForm(){ return {id:null,name:"",phone:"",email:"",company:"",title:"",url:"",roles:[],has:[],needs:[],
-  alloc:"",quals:[],temp:"auto",nextStep:"none",personal:"",referredBy:"",transcript:"",summary:"",audioId:null}; }
+  alloc:"",quals:[],temp:"auto",nextStep:"none",personal:"",referredBy:"",transcript:"",summary:"",audioId:null,photoId:null}; }
 
 function newCapture(){ editing=null; form=blankForm(); fillForm(); $("capTitle").textContent="New Person";
   $("delBtn").style.display="none"; show("capture"); setTimeout(()=>$("f-name").focus(),50); }
@@ -149,8 +161,13 @@ function fillForm(){
   NEXTS.forEach(([k,l])=>{ const b=document.createElement("button");
     b.className=form.nextStep===k?"on":""; b.textContent=l;
     b.onclick=()=>{form.nextStep=k; fillFormNextOnly();}; seg.appendChild(b); });
-  renderAudioSlot();
+  renderAudioSlot(); renderPhotoPreview();
 }
+async function renderPhotoPreview(){ const p=$("photoPreview"); const u=form&&form.photoId?await photoURL(form.photoId):null;
+  p.style.backgroundImage=u?`url(${u})`:""; p.textContent=u?"":"📷"; p.classList.toggle("hasphoto",!!u); $("photoRemove").style.display=u?"inline-flex":"none"; }
+function pickPhoto(){ const i=$("photoInput"); i.value=""; i.onchange=async()=>{ const f=i.files[0]; if(!f)return;
+  const blob=await shrinkImage(f); form.photoId=form.photoId||uid(); delete photoURLs[form.photoId]; await putPhoto(form.photoId,blob); renderPhotoPreview(); toast("Photo added ✓"); }; i.click(); }
+async function removePhoto(){ if(form.photoId){ await delPhoto(form.photoId); delete photoURLs[form.photoId]; form.photoId=null; renderPhotoPreview(); } }
 function fillFormNextOnly(){ [...$("nextSeg").children].forEach((b,i)=>b.className=form.nextStep===NEXTS[i][0]?"on":""); }
 
 function harvestForm(){
@@ -172,6 +189,7 @@ function saveContact(){
 }
 function cancelCapture(){ stopAll(); show(editing?"detail":"people"); }
 function deleteContact(){ if(!editing)return; if(!confirm("Delete "+(editing.name||"this person")+"?"))return;
+  if(editing.photoId) delPhoto(editing.photoId);
   contacts=contacts.filter(c=>c.id!==editing.id); save(); toast("Deleted"); show("people"); }
 
 /* ---------- imports: vCard (Blinq / any digital card) + pasted text ---------- */
@@ -346,7 +364,8 @@ async function openDetail(id){
   $("dName").textContent=c.name||"Unnamed";
   const t=temperature(c);
   const my=settings.myName||"me";
-  let html=`<div class="card">
+  const pu=c.photoId?await photoURL(c.photoId):null;
+  let html=`${pu?`<div style="width:100%;aspect-ratio:1/1;max-height:340px;border-radius:14px;background:url(${pu}) center/cover;margin-bottom:10px;border:1px solid var(--line)"></div>`:""}<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div><b>${esc(c.company||"")}</b> <span class="psub">${esc([c.title,(c.roles||[]).join(", ")].filter(Boolean).join(" · "))}</span>
         ${c.url?`<div class="psub"><a href="${esc(/^https?:/.test(c.url)?c.url:"https://"+c.url)}" target="_blank" style="color:var(--acc2)">${esc(c.url)}</a></div>`:""}
@@ -474,6 +493,16 @@ function loadSettingsForm(){
   $("s-myphone").value=settings.myPhone||""; $("s-cal").value=settings.cal||"";
   $("s-cardurl").value=settings.cardUrl||"";
 }
+async function testKey(){
+  const k=$("s-apikey").value.trim(); if(!k){ toast("Paste a key first", false); return; }
+  toast("Testing…");
+  try{ const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model:"claude-haiku-4-5",max_tokens:5,messages:[{role:"user",content:"hi"}]})});
+    if(r.ok){ settings.apiKey=k; localStorage.setItem("lx_settings",JSON.stringify(settings)); toast("Key works ✓ (saved)"); }
+    else if(r.status===401){ toast("Key rejected (401) — check it", false); }
+    else { toast("API error "+r.status, false); }
+  }catch(e){ toast("No connection — try on wifi", false); }
+}
 function saveSettings(){
   settings={...settings, apiKey:$("s-apikey").value.trim(), myName:$("s-myname").value.trim(),
     myPhone:$("s-myphone").value.trim(), cal:$("s-cal").value.trim(), cardUrl:$("s-cardurl").value.trim()};
@@ -481,8 +510,31 @@ function saveSettings(){
 }
 function dl(name,text,type){ const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); }
-function exportJSON(){ dl("limitless-pipeline-"+new Date().toISOString().slice(0,10)+".json",
-  JSON.stringify({contacts,exported:new Date().toISOString()},null,2),"application/json"); }
+async function exportJSON(){
+  toast("Packing backup…");
+  const blobToB64=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b);});
+  const media={};
+  for(const c of contacts){
+    if(c.photoId){ const b=await getPhoto(c.photoId); if(b) media["photo:"+c.photoId]=await blobToB64(b); }
+    if(c.audioId){ const b=await getAudio(c.audioId); if(b) media["audio:"+c.audioId]=await blobToB64(b); }
+  }
+  dl("limitless-pipeline-"+new Date().toISOString().slice(0,10)+".json",
+    JSON.stringify({contacts,settings:{myName:settings.myName,myPhone:settings.myPhone,cardUrl:settings.cardUrl,cal:settings.cal},media,exported:new Date().toISOString()}),"application/json");
+}
+async function importJSON(){
+  const i=document.createElement("input"); i.type="file"; i.accept="application/json,.json";
+  i.onchange=async()=>{ const f=i.files[0]; if(!f)return;
+    try{ const d=JSON.parse(await f.text());
+      if(!Array.isArray(d.contacts)) throw new Error("no contacts");
+      const b64ToBlob=async s=>(await fetch(s)).blob();
+      for(const [k,v] of Object.entries(d.media||{})){ const [kind,id]=k.split(":"); const b=await b64ToBlob(v);
+        if(kind==="photo") await putPhoto(id,b); else if(kind==="audio") await putAudio(id,b); }
+      const ids=new Set(contacts.map(c=>c.id)); let n=0;
+      d.contacts.forEach(c=>{ if(!ids.has(c.id)){ contacts.push(c); n++; } });
+      save(); renderPeople(); toast("Restored "+n+" people ✓");
+    }catch(e){ toast("Import failed: "+e.message,false); } };
+  i.click();
+}
 function exportCSV(){
   const cols=["name","phone","email","company","title","url","roles","has","needs","alloc","quals","temperature","nextStep","personal","referredBy","summary","transcript"];
   const rows=contacts.map(c=>[c.name,c.phone,c.email,c.company,c.title,c.url,(c.roles||[]).join("; "),
